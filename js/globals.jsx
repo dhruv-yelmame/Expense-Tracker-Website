@@ -1,0 +1,36 @@
+// Shared React and ReactBootstrap globals for Option A (no import/export)
+const {
+  Component,
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useContext,
+  createContext,
+  useRef,
+} = React;
+
+const {
+  Container,
+  Row,
+  Col,
+  Card,
+  Navbar,
+  Nav,
+  Offcanvas,
+  Table,
+  Form,
+  Button,
+  Modal,
+  Toast,
+  ToastContainer,
+  Alert,
+  Spinner,
+  Placeholder,
+  Badge,
+  ProgressBar,
+  Pagination,
+  InputGroup,
+  Tabs,
+  Tab,
+} = ReactBootstrap;
