@@ -1,67 +1,46 @@
-function AppNavbar({ user, hash, theme, onToggleTheme, onLogout }) {
+function AppNavbar({ user, hash, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const links = [
-    { href: "#/", label: "Dashboard" },
-    { href: "#/expenses", label: "Expenses" },
-    { href: "#/income", label: "Income" },
-    { href: "#/categories", label: "Categories" },
-    { href: "#/budgets", label: "Budgets" },
-    { href: "#/reports", label: "Reports" },
-    { href: "#/profile", label: "Profile" },
-    ...(user.role === ROLES.ADMIN
-      ? [{ href: "#/admin", label: "Admin" }]
-      : []),
+  const authLinks = [
+    { href: "#/", label: "Dashboard", icon: "bi-speedometer2" },
+    { href: "#/transactions", label: "Transactions", icon: "bi-arrow-left-right" },
+    { href: "#/expenses", label: "Expenses", icon: "bi-receipt" },
+    { href: "#/income", label: "Income", icon: "bi-cash-stack" },
+    { href: "#/categories", label: "Categories", icon: "bi-tags" },
+    { href: "#/budgets", label: "Budgets", icon: "bi-piggy-bank" },
+    { href: "#/reports", label: "Reports", icon: "bi-bar-chart-line" },
+    { href: "#/profile", label: "Profile", icon: "bi-person-circle" },
   ];
 
+  const publicLinks = [
+    { href: "#/", label: "Home", icon: "bi-house" },
+    { href: "#/login", label: "Login", icon: "bi-box-arrow-in-right" },
+    { href: "#/register", label: "Register", icon: "bi-person-plus" },
+  ];
+
+  const links = user ? authLinks : publicLinks;
   const handleNavClick = () => setMenuOpen(false);
 
   return (
     <Navbar
-      expand="lg"
-      className="bg-body-tertiary border-bottom sticky-top shadow-sm"
+      expand="xl"
+      className="bg-white border-bottom sticky-top shadow-sm py-2"
     >
-      <Container>
-        <Navbar.Brand href="#/" className="d-flex align-items-center gap-2 fw-bold">
-          <svg
-            width="28"
-            height="28"
-            viewBox="0 0 28 28"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <rect width="28" height="28" rx="7" fill="var(--bs-primary)" />
-            <text
-              x="14"
-              y="19"
-              textAnchor="middle"
-              fill="#ffffff"
-              fontSize="15"
-              fontWeight="700"
-              fontFamily="system-ui, sans-serif"
-            >
-              ₹
-            </text>
-          </svg>
-          <span>Expense Tracker</span>
+      <Container fluid="xxl" className="px-3 px-xl-4">
+        <Navbar.Brand
+          href="#/"
+          className="d-flex align-items-center gap-2 fw-bold text-nowrap me-3"
+        >
+          <span className="et-brand-icon bg-primary text-white d-inline-flex align-items-center justify-content-center rounded-3">
+            ₹
+          </span>
+          <span className="tracking-tight">Expense Tracker</span>
         </Navbar.Brand>
 
-        <div className="d-flex align-items-center gap-2 d-lg-none">
-          <Button
-            variant="outline-secondary"
-            size="sm"
-            onClick={onToggleTheme}
-            aria-label="Toggle dark mode"
-            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-          >
-            {theme === "dark" ? "Light" : "Dark"}
-          </Button>
-          <Navbar.Toggle
-            aria-controls="main-offcanvas-nav"
-            onClick={() => setMenuOpen(true)}
-          />
-        </div>
+        <Navbar.Toggle
+          aria-controls="main-offcanvas-nav"
+          onClick={() => setMenuOpen(true)}
+        />
 
         <Navbar.Offcanvas
           id="main-offcanvas-nav"
@@ -70,62 +49,46 @@ function AppNavbar({ user, hash, theme, onToggleTheme, onLogout }) {
           show={menuOpen}
           onHide={() => setMenuOpen(false)}
         >
-          <Offcanvas.Header closeButton>
-            <Offcanvas.Title id="main-offcanvas-label" className="d-flex align-items-center gap-2">
-              <span>Menu ({user.name})</span>
-              <Badge
-                bg={user.role === ROLES.ADMIN ? "warning" : "info"}
-                text="dark"
-                className="text-uppercase"
-              >
-                {user.role}
-              </Badge>
+          <Offcanvas.Header closeButton className="border-bottom">
+            <Offcanvas.Title id="main-offcanvas-label" className="fw-semibold">
+              Menu
             </Offcanvas.Title>
           </Offcanvas.Header>
           <Offcanvas.Body>
-            <Nav className="me-auto" activeKey={hash}>
+            <Nav className="me-auto gap-1" activeKey={hash}>
               {links.map((l) => (
                 <Nav.Link
                   key={l.href}
                   href={l.href}
                   active={hash === l.href}
                   onClick={handleNavClick}
+                  className={`d-flex align-items-center gap-2 text-nowrap rounded-pill px-3 py-1 ${
+                    hash === l.href
+                      ? "bg-primary-subtle text-primary fw-semibold"
+                      : "text-secondary-emphasis"
+                  }`}
                 >
-                  {l.label}
+                  <i className={`bi ${l.icon}`} aria-hidden="true" />
+                  <span>{l.label}</span>
                 </Nav.Link>
               ))}
             </Nav>
-            <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-3 mt-lg-0">
-              <span className="text-secondary small me-lg-2 d-none d-lg-inline-flex align-items-center gap-1">
-                <span>Hi, <strong>{user.name}</strong></span>
-                <Badge
-                  bg={user.role === ROLES.ADMIN ? "warning" : "info"}
-                  text="dark"
-                  className="text-uppercase"
+            {user && (
+              <div className="d-flex flex-column flex-xl-row align-items-stretch align-items-xl-center gap-2 mt-3 mt-xl-0 flex-shrink-0">
+                <Button
+                  variant="outline-danger"
+                  size="sm"
+                  className="d-inline-flex align-items-center justify-content-center gap-1 rounded-pill px-3 text-nowrap"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onLogout();
+                  }}
                 >
-                  {user.role}
-                </Badge>
-              </span>
-              <Button
-                variant="outline-secondary"
-                size="sm"
-                className="d-none d-lg-inline-block"
-                onClick={onToggleTheme}
-                aria-label="Toggle dark mode"
-              >
-                {theme === "dark" ? "Light Mode" : "Dark Mode"}
-              </Button>
-              <Button
-                variant="outline-danger"
-                size="sm"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onLogout();
-                }}
-              >
-                Logout
-              </Button>
-            </div>
+                  <i className="bi bi-box-arrow-right" aria-hidden="true" />
+                  <span>Logout</span>
+                </Button>
+              </div>
+            )}
           </Offcanvas.Body>
         </Navbar.Offcanvas>
       </Container>

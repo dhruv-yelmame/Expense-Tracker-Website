@@ -1,5 +1,4 @@
 function Budgets({ user }) {
-  const toast = useToast();
   const {
     items: budgets,
     loading,
@@ -22,6 +21,11 @@ function Budgets({ user }) {
   });
   const [errors, setErrors] = useState({});
 
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => categoryType(c) === "expense"),
+    [categories]
+  );
+
   const categoriesById = useMemo(() => {
     const map = {};
     categories.forEach((c) => {
@@ -35,10 +39,30 @@ function Budgets({ user }) {
     [budgets, selectedMonth]
   );
 
+  const monthBudgetTotal = useMemo(
+    () => monthBudgets.reduce((t, b) => t + (Number(b.limit) || 0), 0),
+    [monthBudgets]
+  );
+
+  const monthBudgetSpent = useMemo(
+    () =>
+      monthBudgets.reduce((t, b) => {
+        const spent = sum(
+          expenses.filter(
+            (e) => monthOf(e.date) === b.month && e.categoryId === b.categoryId
+          )
+        );
+        return t + spent;
+      }, 0),
+    [monthBudgets, expenses]
+  );
+
+  const overallBudgetStatus = budgetStatus(monthBudgetSpent, monthBudgetTotal);
+
   const openAdd = () => {
     setEditing(null);
     setForm({
-      categoryId: categories[0]?.id || "",
+      categoryId: expenseCategories[0]?.id || "",
       month: selectedMonth || thisMonth(),
       limit: "",
     });
@@ -47,9 +71,10 @@ function Budgets({ user }) {
   };
 
   const openEdit = (b) => {
+    const hasValidCat = expenseCategories.some((c) => c.id === b.categoryId);
     setEditing(b);
     setForm({
-      categoryId: b.categoryId,
+      categoryId: hasValidCat ? b.categoryId : "",
       month: b.month,
       limit: String(b.limit),
     });
@@ -69,30 +94,19 @@ function Budgets({ user }) {
       month: form.month,
       limit: Number(Number(form.limit).toFixed(2)),
     };
-    try {
-      if (editing) {
-        update(editing.id, payload);
-        toast.success("Budget updated");
-      } else {
-        add(payload);
-        toast.success("Budget set");
-      }
-      setShowForm(false);
-      setEditing(null);
-    } catch (err) {
-      toast.error(err.message);
+    if (editing) {
+      update(editing.id, payload);
+    } else {
+      add(payload);
     }
+    setShowForm(false);
+    setEditing(null);
   };
 
   const handleConfirmDelete = () => {
     if (!deleting) return;
-    try {
-      remove(deleting.id);
-      toast.success("Budget deleted");
-      setDeleting(null);
-    } catch (err) {
-      toast.error(err.message);
-    }
+    remove(deleting.id);
+    setDeleting(null);
   };
 
   return (
@@ -132,7 +146,27 @@ function Budgets({ user }) {
           </Card.Body>
         </Card>
       ) : (
-        <Row className="g-3">
+        <>
+          <Card className="et-card mb-3">
+            <Card.Body className="p-3">
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 small mb-2">
+                <span className="fw-semibold">
+                  Monthly Budget Overview ({selectedMonth || "All Months"})
+                </span>
+                <span>
+                  Spent: <strong>{inr.format(monthBudgetSpent)}</strong> /{" "}
+                  Total Limit: <strong>{inr.format(monthBudgetTotal)}</strong>
+                </span>
+              </div>
+              <ProgressBar
+                now={Math.min(overallBudgetStatus.pct, 100)}
+                variant={overallBudgetStatus.variant}
+                label={`${overallBudgetStatus.pct}%`}
+              />
+            </Card.Body>
+          </Card>
+
+          <Row className="g-3">
           {monthBudgets.map((b) => {
             const cat = categoriesById[b.categoryId] || {
               name: "Uncategorized",
@@ -221,7 +255,8 @@ function Budgets({ user }) {
               </Col>
             );
           })}
-        </Row>
+          </Row>
+        </>
       )}
 
       <Modal show={showForm} onHide={() => setShowForm(false)} centered>
@@ -235,12 +270,13 @@ function Budgets({ user }) {
               <Form.Select
                 value={form.categoryId}
                 isInvalid={!!errors.categoryId}
-                onChange={(e) =>
-                  setForm({ ...form, categoryId: e.target.value })
-                }
+                onChange={(e) => {
+                  setForm({ ...form, categoryId: e.target.value });
+                  if (errors.categoryId) setErrors({ ...errors, categoryId: "" });
+                }}
               >
                 <option value="">Select category</option>
-                {categories.map((c) => (
+                {expenseCategories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -257,7 +293,10 @@ function Budgets({ user }) {
                 type="month"
                 value={form.month}
                 isInvalid={!!errors.month}
-                onChange={(e) => setForm({ ...form, month: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, month: e.target.value });
+                  if (errors.month) setErrors({ ...errors, month: "" });
+                }}
               />
               <Form.Control.Feedback type="invalid">
                 {errors.month}
@@ -275,7 +314,10 @@ function Budgets({ user }) {
                   placeholder="0.00"
                   value={form.limit}
                   isInvalid={!!errors.limit}
-                  onChange={(e) => setForm({ ...form, limit: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, limit: e.target.value });
+                    if (errors.limit) setErrors({ ...errors, limit: "" });
+                  }}
                 />
                 <Form.Control.Feedback type="invalid">
                   {errors.limit}

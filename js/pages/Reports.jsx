@@ -1,10 +1,15 @@
 function Reports({ user }) {
-  const toast = useToast();
-  const { items: expenses, loading } = useStore(KEYS.expenses, user.id);
+  const { items: expenses, loading: expLoading } = useStore(
+    KEYS.expenses,
+    user.id
+  );
+  const { items: income, loading: incLoading } = useStore(KEYS.income, user.id);
   const { items: categories } = useStore(KEYS.categories, user.id);
-  const fileInputRef = useRef(null);
+
+  const loading = expLoading || incLoading;
 
   const [monthFilter, setMonthFilter] = useState("");
+  const [periodMode, setPeriodMode] = useState("monthly");
 
   const categoriesById = useMemo(() => {
     const map = {};
@@ -25,7 +30,8 @@ function Reports({ user }) {
   const categoryData = useMemo(() => {
     const totals = {};
     scopedExpenses.forEach((e) => {
-      const key = e.categoryId || "uncategorized";
+      const cat = categoriesById[e.categoryId];
+      const key = cat ? cat.id : "uncategorized";
       totals[key] = (totals[key] || 0) + (Number(e.amount) || 0);
     });
     return Object.entries(totals)
@@ -39,94 +45,64 @@ function Reports({ user }) {
       .sort((a, b) => b.value - a.value);
   }, [scopedExpenses, categoriesById]);
 
-  const monthlyData = useMemo(() => {
-    const totals = {};
-    expenses.forEach((e) => {
-      const m = monthOf(e.date);
-      if (m) totals[m] = (totals[m] || 0) + (Number(e.amount) || 0);
+  const periodSeries = useMemo(() => {
+    const map = {};
+    const getKey = periodMode === "yearly" ? yearOf : monthOf;
+
+    income.forEach((i) => {
+      const k = getKey(i.date);
+      if (!k) return;
+      if (!map[k]) map[k] = { label: k, income: 0, expense: 0 };
+      map[k].income += Number(i.amount) || 0;
     });
-    return Object.keys(totals)
+
+    expenses.forEach((e) => {
+      const k = getKey(e.date);
+      if (!k) return;
+      if (!map[k]) map[k] = { label: k, income: 0, expense: 0 };
+      map[k].expense += Number(e.amount) || 0;
+    });
+
+    return Object.keys(map)
       .sort()
-      .map((m) => ({ label: m, value: totals[m] }));
-  }, [expenses]);
+      .map((k) => map[k]);
+  }, [income, expenses, periodMode]);
 
   const handleExportCSV = () => {
-    if (!scopedExpenses.length) {
-      toast.error("No expenses to export");
-      return;
-    }
+    if (!scopedExpenses.length) return;
     const rows = [...scopedExpenses]
-      .sort((a, b) => b.date.localeCompare(a.date))
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
       .map((e) => ({
         Date: e.date,
         Category: categoriesById[e.categoryId]?.name || "Uncategorized",
         Method: e.method || "",
         Amount: Number(e.amount).toFixed(2),
-        Note: e.note || "",
+        Description: e.note || "",
       }));
     exportCSV(
       rows,
       monthFilter ? `expenses-${monthFilter}.csv` : "expenses.csv"
     );
-    toast.success("CSV exported");
-  };
-
-  const handleBackup = () => {
-    try {
-      backupJSON();
-      toast.success("JSON backup downloaded");
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
-
-  const handleRestoreFile = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        restoreJSON(reader.result);
-      } catch (err) {
-        toast.error(err.message || "Invalid JSON backup file");
-      }
-    };
-    reader.onerror = () => toast.error("Could not read file");
-    reader.readAsText(file);
-    e.target.value = "";
   };
 
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
-          <h2 className="fw-bold mb-0">Reports &amp; Backup</h2>
+          <h2 className="fw-bold mb-0">Reports &amp; Summaries</h2>
           <p className="text-secondary small mb-0">
-            Visual breakdown, CSV export, and JSON backup/restore
+            Category charts, Income vs. Expense trends, and CSV export
           </p>
         </div>
 
-        <div className="d-flex flex-wrap gap-2">
-          <Button variant="outline-primary" onClick={handleExportCSV}>
-            Export CSV
-          </Button>
-          <Button variant="outline-success" onClick={handleBackup}>
-            Backup JSON
-          </Button>
-          <Button
-            variant="outline-secondary"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Restore JSON
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            className="d-none"
-            onChange={handleRestoreFile}
-          />
-        </div>
+        <Button
+          variant="outline-primary"
+          disabled={!scopedExpenses.length}
+          onClick={handleExportCSV}
+        >
+          <i className="bi bi-download me-1" aria-hidden="true" />
+          Export CSV
+        </Button>
       </div>
 
       {loading ? (
@@ -140,13 +116,15 @@ function Reports({ user }) {
         <Card className="et-card">
           <Card.Body>
             <Tabs defaultActiveKey="pie" id="reports-tabs" className="mb-3">
-              <Tab eventKey="pie" title="By Category">
+              <Tab eventKey="pie" title="Expenses by Category">
                 <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                   <div>
                     <span className="text-secondary small">
                       Total ({monthFilter || "All time"}):{" "}
                     </span>
-                    <strong>{inr.format(sum(scopedExpenses))}</strong>
+                    <strong className="text-danger">
+                      {inr.format(sum(scopedExpenses))}
+                    </strong>
                   </div>
                   <div className="d-flex align-items-center gap-2">
                     <Form.Control
@@ -170,11 +148,70 @@ function Reports({ user }) {
                 <PieChart data={categoryData} />
               </Tab>
 
-              <Tab eventKey="bar" title="By Month">
-                <div className="mb-2 text-secondary small">
-                  Monthly spending across all recorded months
+              <Tab eventKey="comparison" title="Income vs. Expense">
+                <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <span className="text-secondary small">
+                    {periodMode === "yearly" ? "Yearly" : "Monthly"} Income vs. Expense comparison
+                  </span>
+                  <div className="btn-group" role="group" aria-label="Summary period">
+                    <Button
+                      size="sm"
+                      variant={
+                        periodMode === "monthly" ? "primary" : "outline-secondary"
+                      }
+                      onClick={() => setPeriodMode("monthly")}
+                    >
+                      Monthly
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={
+                        periodMode === "yearly" ? "primary" : "outline-secondary"
+                      }
+                      onClick={() => setPeriodMode("yearly")}
+                    >
+                      Yearly
+                    </Button>
+                  </div>
                 </div>
-                <BarChart data={monthlyData} />
+
+                <BarChart series={periodSeries} />
+
+                {periodSeries.length > 0 && (
+                  <Table responsive hover size="sm" className="mt-4 mb-0">
+                    <thead>
+                      <tr>
+                        <th>{periodMode === "yearly" ? "Year" : "Month"}</th>
+                        <th className="text-end">Income</th>
+                        <th className="text-end">Expenses</th>
+                        <th className="text-end">Net Savings</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...periodSeries].reverse().map((row) => {
+                        const net = row.income - row.expense;
+                        return (
+                          <tr key={row.label}>
+                            <td className="fw-semibold">{row.label}</td>
+                            <td className="text-end text-success">
+                              +{inr.format(row.income)}
+                            </td>
+                            <td className="text-end text-danger">
+                              -{inr.format(row.expense)}
+                            </td>
+                            <td
+                              className={`text-end fw-semibold ${
+                                net >= 0 ? "text-success" : "text-danger"
+                              }`}
+                            >
+                              {inr.format(net)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </Table>
+                )}
               </Tab>
             </Tabs>
           </Card.Body>

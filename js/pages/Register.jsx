@@ -1,10 +1,8 @@
 function Register({ onAuthChange }) {
-  const toast = useToast();
   const [form, setForm] = useState({
     name: "",
     email: "",
     password: "",
-    role: ROLES.USER,
   });
   const [errors, setErrors] = useState({});
 
@@ -16,12 +14,10 @@ function Register({ onAuthChange }) {
       return;
     }
     try {
-      const user = register(form);
-      toast.success(`Account created! Welcome, ${user.name}.`);
+      register(form);
       onAuthChange();
       location.hash = "#/";
     } catch (err) {
-      toast.error(err.message);
       setErrors({ email: err.message });
     }
   };
@@ -33,11 +29,11 @@ function Register({ onAuthChange }) {
           <div className="text-center mb-4">
             <h2 className="fw-bold mb-1">Create Account</h2>
             <p className="text-secondary small mb-0">
-              Start tracking expenses, income, and budgets
+              Start tracking your income, expenses, and budgets
             </p>
           </div>
 
-          <Form onSubmit={handleSubmit} noValidate>
+          <Form onSubmit={handleSubmit} noValidate autoComplete="off">
             <Form.Group className="mb-3" controlId="reg-name">
               <Form.Label>Name</Form.Label>
               <Form.Control
@@ -45,7 +41,11 @@ function Register({ onAuthChange }) {
                 placeholder="Your full name"
                 value={form.name}
                 isInvalid={!!errors.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, name: e.target.value });
+                  if (errors.name) setErrors({ ...errors, name: "" });
+                }}
+                autoComplete="off"
                 autoFocus
               />
               <Form.Control.Feedback type="invalid">
@@ -60,37 +60,28 @@ function Register({ onAuthChange }) {
                 placeholder="you@example.com"
                 value={form.email}
                 isInvalid={!!errors.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, email: e.target.value });
+                  if (errors.email) setErrors({ ...errors, email: "" });
+                }}
+                autoComplete="off"
               />
               <Form.Control.Feedback type="invalid">
                 {errors.email}
               </Form.Control.Feedback>
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="reg-password">
-              <Form.Label>Password</Form.Label>
-              <Form.Control
-                type="password"
-                placeholder="Min 8 chars, 1 uppercase, 1 number"
-                value={form.password}
-                isInvalid={!!errors.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-              <Form.Control.Feedback type="invalid">
-                {errors.password}
-              </Form.Control.Feedback>
-            </Form.Group>
-
-            <Form.Group className="mb-3" controlId="reg-role">
-              <Form.Label>Account Role</Form.Label>
-              <Form.Select
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-              >
-                <option value={ROLES.USER}>User (Personal Expense Tracker)</option>
-                <option value={ROLES.ADMIN}>Admin (Manage Users &amp; Reports)</option>
-              </Form.Select>
-            </Form.Group>
+            <PasswordInput
+              id="reg-password"
+              label="Password"
+              placeholder="Min 8 chars, 1 uppercase, 1 number"
+              value={form.password}
+              error={errors.password}
+              onChange={(e) => {
+                setForm({ ...form, password: e.target.value });
+                if (errors.password) setErrors({ ...errors, password: "" });
+              }}
+            />
 
             <div className="d-grid mb-3">
               <Button variant="primary" type="submit">
@@ -102,8 +93,8 @@ function Register({ onAuthChange }) {
           <p className="text-center small text-secondary mb-2">
             Already have an account? <a href="#/login">Login</a>
           </p>
-          <p className="text-center small text-secondary mb-0">
-            Data stays in your browser's localStorage. Do not use a real password.
+          <p className="text-center small mb-0">
+            <a href="#/">&larr; Back to Home</a>
           </p>
         </Card.Body>
       </Card>

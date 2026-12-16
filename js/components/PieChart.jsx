@@ -40,8 +40,8 @@ function PieChart({ data }) {
               </title>
             </circle>
           ) : (
-            slices.map((s) => (
-              <path key={s.label} d={s.path} fill={s.color}>
+            slices.map((s, idx) => (
+              <path key={`${s.label}-${idx}`} d={s.path} fill={s.color}>
                 <title>
                   {s.label}: {inr.format(s.value)} (
                   {Math.round((s.value / total) * 100)}%)
@@ -53,10 +53,10 @@ function PieChart({ data }) {
       </Col>
       <Col xs={12} md={7}>
         <ul className="et-pie-legend">
-          {clean.map((d) => {
+          {clean.map((d, idx) => {
             const pct = Math.round((d.value / total) * 100);
             return (
-              <li key={d.label}>
+              <li key={`${d.label}-${idx}`}>
                 <span className="d-flex align-items-center gap-2">
                   <span
                     className="et-color-dot"

@@ -1,5 +1,4 @@
 function Expenses({ user }) {
-  const toast = useToast();
   const {
     items: expenses,
     loading,
@@ -18,12 +17,17 @@ function Expenses({ user }) {
   };
 
   const [filters, setFilters] = useState(initialFilters);
-  const debouncedQ = useDebounce(filters.q, 400);
+  const debouncedQ = useDebounce(filters.q, 250);
   const [page, setPage] = useState(1);
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => categoryType(c) === "expense"),
+    [categories]
+  );
 
   const categoriesById = useMemo(() => {
     const map = {};
@@ -39,15 +43,22 @@ function Expenses({ user }) {
   );
 
   const filtered = useMemo(
-    () => applyFilters(expenses, effectiveFilters),
-    [expenses, effectiveFilters]
+    () => applyFilters(expenses, effectiveFilters, categoriesById),
+    [expenses, effectiveFilters, categoriesById]
   );
 
   const totalPages = pageCount(filtered);
+  const currentPage = Math.min(page, totalPages);
   const visibleRows = useMemo(
-    () => pageRows(filtered, Math.min(page, totalPages)),
-    [filtered, page, totalPages]
+    () => pageRows(filtered, currentPage),
+    [filtered, currentPage]
   );
+
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
 
   useEffect(() => {
     setPage(1);
@@ -60,30 +71,31 @@ function Expenses({ user }) {
   ]);
 
   const handleSave = (data) => {
-    try {
-      if (editing) {
-        update(editing.id, data);
-        toast.success("Expense updated");
-      } else {
-        add(data);
-        toast.success("Expense added");
-      }
-      setShowForm(false);
-      setEditing(null);
-    } catch (err) {
-      toast.error(err.message);
+    if (editing) {
+      update(editing.id, data);
+    } else {
+      add(data);
     }
+    setShowForm(false);
+    setEditing(null);
   };
 
   const handleConfirmDelete = () => {
     if (!deleting) return;
-    try {
-      remove(deleting.id);
-      toast.success("Expense deleted");
-      setDeleting(null);
-    } catch (err) {
-      toast.error(err.message);
-    }
+    remove(deleting.id);
+    setDeleting(null);
+  };
+
+  const handleExportCSV = () => {
+    if (!filtered.length) return;
+    const rows = filtered.map((e) => ({
+      Date: e.date,
+      Category: categoriesById[e.categoryId]?.name || "Uncategorized",
+      Method: e.method || "",
+      Amount: Number(e.amount).toFixed(2),
+      Description: e.note || "",
+    }));
+    exportCSV(rows, `expenses-${todayISO()}.csv`);
   };
 
   const emptyMessage =
@@ -98,24 +110,35 @@ function Expenses({ user }) {
           <h2 className="fw-bold mb-0">Expenses</h2>
           <p className="text-secondary small mb-0">
             Showing {filtered.length} of {expenses.length} entries &bull; Total:{" "}
-            <strong>{inr.format(sum(filtered))}</strong>
+            <strong className="text-danger">{inr.format(sum(filtered))}</strong>
           </p>
         </div>
-        <Button
-          variant="primary"
-          onClick={() => {
-            setEditing(null);
-            setShowForm(true);
-          }}
-        >
-          + Add Expense
-        </Button>
+        <div className="d-flex gap-2">
+          <Button
+            variant="outline-secondary"
+            disabled={!filtered.length}
+            onClick={handleExportCSV}
+          >
+            <i className="bi bi-download me-1" aria-hidden="true" />
+            Export CSV
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
+          >
+            <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+            Add Expense
+          </Button>
+        </div>
       </div>
 
       <Filters
         filters={filters}
         onChange={setFilters}
-        categories={categories}
+        categories={expenseCategories}
         onReset={() => setFilters(initialFilters)}
       />
 
@@ -123,7 +146,7 @@ function Expenses({ user }) {
         rows={visibleRows}
         categoriesById={categoriesById}
         loading={loading}
-        page={Math.min(page, totalPages)}
+        page={currentPage}
         totalPages={totalPages}
         onPageChange={setPage}
         onEdit={(row) => {

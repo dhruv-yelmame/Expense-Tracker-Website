@@ -1,5 +1,4 @@
 function Categories({ user }) {
-  const toast = useToast();
   const {
     items: categories,
     loading,
@@ -8,11 +7,15 @@ function Categories({ user }) {
     remove,
   } = useStore(KEYS.categories, user.id);
   const { items: expenses } = useStore(KEYS.expenses, user.id);
+  const { items: income } = useStore(KEYS.income, user.id);
+  const { items: budgets } = useStore(KEYS.budgets, user.id);
 
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
-  const [form, setForm] = useState({ name: "", color: "#3498db" });
+  const [form, setForm] = useState({ name: "", type: "expense", color: "#3498db" });
   const [errors, setErrors] = useState({});
 
   const counts = useMemo(() => {
@@ -20,19 +23,53 @@ function Categories({ user }) {
     expenses.forEach((e) => {
       map[e.categoryId] = (map[e.categoryId] || 0) + 1;
     });
+    income.forEach((i) => {
+      if (i.categoryId) {
+        map[i.categoryId] = (map[i.categoryId] || 0) + 1;
+      }
+    });
     return map;
-  }, [expenses]);
+  }, [expenses, income]);
+
+  const budgetCounts = useMemo(() => {
+    const map = {};
+    budgets.forEach((b) => {
+      if (b.categoryId) {
+        map[b.categoryId] = (map[b.categoryId] || 0) + 1;
+      }
+    });
+    return map;
+  }, [budgets]);
+
+  const editingInUse = Boolean(
+    editing && ((counts[editing.id] || 0) > 0 || (budgetCounts[editing.id] || 0) > 0)
+  );
+
+  const visibleCategories = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return categories
+      .filter((c) => typeFilter === "all" || categoryType(c) === typeFilter)
+      .filter((c) => !q || c.name.toLowerCase().includes(q));
+  }, [categories, typeFilter, search]);
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ name: "", color: "#3498db" });
+    setForm({
+      name: "",
+      type: typeFilter === "income" ? "income" : "expense",
+      color: typeFilter === "income" ? "#198754" : "#3498db",
+    });
     setErrors({});
     setShowForm(true);
   };
 
   const openEdit = (cat) => {
     setEditing(cat);
-    setForm({ name: cat.name, color: cat.color || "#3498db" });
+    setForm({
+      name: cat.name,
+      type: categoryType(cat),
+      color: cat.color || "#3498db",
+    });
     setErrors({});
     setShowForm(true);
   };
@@ -44,31 +81,24 @@ function Categories({ user }) {
       setErrors(errs);
       return;
     }
-    const payload = { name: form.name.trim(), color: form.color };
-    try {
-      if (editing) {
-        update(editing.id, payload);
-        toast.success("Category updated");
-      } else {
-        add(payload);
-        toast.success("Category added");
-      }
-      setShowForm(false);
-      setEditing(null);
-    } catch (err) {
-      toast.error(err.message);
+    const payload = {
+      name: form.name.trim(),
+      type: form.type === "income" ? "income" : "expense",
+      color: form.color,
+    };
+    if (editing) {
+      update(editing.id, payload);
+    } else {
+      add(payload);
     }
+    setShowForm(false);
+    setEditing(null);
   };
 
   const handleConfirmDelete = () => {
     if (!deleting) return;
-    try {
-      remove(deleting.id);
-      toast.success("Category deleted");
-      setDeleting(null);
-    } catch (err) {
-      toast.error(err.message);
-    }
+    remove(deleting.id);
+    setDeleting(null);
   };
 
   return (
@@ -77,13 +107,67 @@ function Categories({ user }) {
         <div>
           <h2 className="fw-bold mb-0">Categories</h2>
           <p className="text-secondary small mb-0">
-            Organize expenses with custom color labels
+            Manage both income and expense categories with color badges
           </p>
         </div>
         <Button variant="primary" onClick={openAdd}>
-          + Add Category
+          <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+          Add Category
         </Button>
       </div>
+
+      <Card className="et-card mb-3">
+        <Card.Body className="p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div className="btn-group" role="group" aria-label="Filter categories by type">
+            <Button
+              variant={typeFilter === "all" ? "primary" : "outline-secondary"}
+              size="sm"
+              onClick={() => setTypeFilter("all")}
+            >
+              All ({categories.length})
+            </Button>
+            <Button
+              variant={typeFilter === "expense" ? "danger" : "outline-secondary"}
+              size="sm"
+              onClick={() => setTypeFilter("expense")}
+            >
+              Expense ({categories.filter((c) => categoryType(c) === "expense").length})
+            </Button>
+            <Button
+              variant={typeFilter === "income" ? "success" : "outline-secondary"}
+              size="sm"
+              onClick={() => setTypeFilter("income")}
+            >
+              Income ({categories.filter((c) => categoryType(c) === "income").length})
+            </Button>
+          </div>
+
+          <InputGroup style={{ maxWidth: 300 }}>
+            <InputGroup.Text className="bg-transparent">
+              <i className="bi bi-search text-secondary" aria-hidden="true" />
+            </InputGroup.Text>
+            <Form.Control
+              type="text"
+              size="sm"
+              aria-label="Search categories"
+              placeholder="Search categories..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <Button
+                variant="outline-secondary"
+                size="sm"
+                type="button"
+                aria-label="Clear category search"
+                onClick={() => setSearch("")}
+              >
+                <i className="bi bi-x-lg" aria-hidden="true" />
+              </Button>
+            )}
+          </InputGroup>
+        </Card.Body>
+      </Card>
 
       {loading ? (
         <Card className="et-card">
@@ -92,10 +176,12 @@ function Categories({ user }) {
             <span className="text-secondary">Loading categories...</span>
           </Card.Body>
         </Card>
-      ) : !categories.length ? (
+      ) : !visibleCategories.length ? (
         <Card className="et-card">
           <Card.Body className="text-center py-5 text-secondary">
-            No categories yet. Add your first one
+            {categories.length === 0
+              ? "No categories yet. Add your first one"
+              : "No matching categories found"}
           </Card.Body>
         </Card>
       ) : (
@@ -104,48 +190,60 @@ function Categories({ user }) {
             <thead>
               <tr>
                 <th>Category</th>
+                <th>Type</th>
                 <th>Color</th>
-                <th>Expenses</th>
+                <th>Transactions</th>
                 <th className="text-end">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {categories.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <Badge
-                      bg="secondary-subtle"
-                      text="body"
-                      className="border d-inline-flex align-items-center gap-2 fw-semibold px-3 py-2"
-                    >
-                      <span
-                        className="et-color-dot"
-                        style={{ backgroundColor: c.color }}
-                      />
-                      {c.name}
-                    </Badge>
-                  </td>
-                  <td className="font-monospace small">{c.color}</td>
-                  <td>{counts[c.id] || 0}</td>
-                  <td className="text-end text-nowrap">
-                    <Button
-                      variant="outline-primary"
-                      size="sm"
-                      className="me-2"
-                      onClick={() => openEdit(c)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="outline-danger"
-                      size="sm"
-                      onClick={() => setDeleting(c)}
-                    >
-                      Delete
-                    </Button>
-                  </td>
-                </tr>
-              ))}
+              {visibleCategories.map((c) => {
+                const cType = categoryType(c);
+                return (
+                  <tr key={c.id}>
+                    <td>
+                      <Badge
+                        bg="secondary-subtle"
+                        text="body"
+                        className="border d-inline-flex align-items-center gap-2 fw-semibold px-3 py-2"
+                      >
+                        <span
+                          className="et-color-dot"
+                          style={{ backgroundColor: c.color }}
+                        />
+                        {c.name}
+                      </Badge>
+                    </td>
+                    <td>
+                      <Badge
+                        bg={cType === "income" ? "success" : "danger"}
+                        className="text-uppercase"
+                      >
+                        {cType}
+                      </Badge>
+                    </td>
+                    <td className="font-monospace small">{c.color}</td>
+                    <td>{counts[c.id] || 0}</td>
+                    <td className="text-end text-nowrap">
+                      <Button
+                        variant="outline-primary"
+                        size="sm"
+                        className="me-2"
+                        onClick={() => openEdit(c)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="outline-danger"
+                        size="sm"
+                        onClick={() => setDeleting(c)}
+                      >
+                        Delete
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </Table>
         </Card>
@@ -159,14 +257,34 @@ function Categories({ user }) {
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
+            <Form.Group className="mb-3" controlId="cat-type">
+              <Form.Label>Category Type</Form.Label>
+              <Form.Select
+                value={form.type}
+                disabled={editingInUse}
+                onChange={(e) => setForm({ ...form, type: e.target.value })}
+              >
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </Form.Select>
+              {editingInUse && (
+                <Form.Text className="text-secondary">
+                  Type cannot be changed while used by existing transactions or budgets.
+                </Form.Text>
+              )}
+            </Form.Group>
+
             <Form.Group className="mb-3" controlId="cat-name">
               <Form.Label>Name</Form.Label>
               <Form.Control
                 type="text"
-                placeholder="e.g. Groceries, Subscriptions"
+                placeholder="e.g. Groceries, Salary, Subscriptions"
                 value={form.name}
                 isInvalid={!!errors.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, name: e.target.value });
+                  if (errors.name) setErrors({ ...errors, name: "" });
+                }}
                 autoFocus
               />
               <Form.Control.Feedback type="invalid">
@@ -210,8 +328,8 @@ function Categories({ user }) {
         message={
           deleting
             ? `Delete category "${deleting.name}"?${
-                counts[deleting.id]
-                  ? ` (${counts[deleting.id]} existing expense(s) will show as Uncategorized.)`
+                counts[deleting.id] || budgetCounts[deleting.id]
+                  ? ` (${counts[deleting.id] || 0} transaction(s) and ${budgetCounts[deleting.id] || 0} budget(s) will show as Uncategorized.)`
                   : ""
               }`
             : ""

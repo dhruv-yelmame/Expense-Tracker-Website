@@ -1,13 +1,18 @@
 function ExpenseForm({ show, onHide, onSave, initial, categories }) {
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => categoryType(c) === "expense"),
+    [categories]
+  );
+
   const emptyForm = useMemo(
     () => ({
       amount: "",
-      categoryId: categories[0]?.id || "",
+      categoryId: expenseCategories[0]?.id || "",
       date: todayISO(),
       method: PAYMENT_METHODS[0],
       note: "",
     }),
-    [categories]
+    [expenseCategories]
   );
 
   const [form, setForm] = useState(emptyForm);
@@ -16,9 +21,12 @@ function ExpenseForm({ show, onHide, onSave, initial, categories }) {
   useEffect(() => {
     if (show) {
       if (initial) {
+        const hasValidCat = expenseCategories.some(
+          (c) => c.id === initial.categoryId
+        );
         setForm({
           amount: String(initial.amount),
-          categoryId: initial.categoryId || categories[0]?.id || "",
+          categoryId: hasValidCat ? initial.categoryId : "",
           date: initial.date || todayISO(),
           method: initial.method || PAYMENT_METHODS[0],
           note: initial.note || "",
@@ -26,7 +34,7 @@ function ExpenseForm({ show, onHide, onSave, initial, categories }) {
       } else {
         setForm({
           amount: "",
-          categoryId: categories[0]?.id || "",
+          categoryId: expenseCategories[0]?.id || "",
           date: todayISO(),
           method: PAYMENT_METHODS[0],
           note: "",
@@ -34,7 +42,7 @@ function ExpenseForm({ show, onHide, onSave, initial, categories }) {
       }
       setErrors({});
     }
-  }, [show, initial, categories]);
+  }, [show, initial, expenseCategories]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -72,7 +80,10 @@ function ExpenseForm({ show, onHide, onSave, initial, categories }) {
                 placeholder="0.00"
                 value={form.amount}
                 isInvalid={!!errors.amount}
-                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, amount: e.target.value });
+                  if (errors.amount) setErrors({ ...errors, amount: "" });
+                }}
                 autoFocus
               />
               <Form.Control.Feedback type="invalid">
@@ -88,12 +99,13 @@ function ExpenseForm({ show, onHide, onSave, initial, categories }) {
                 <Form.Select
                   value={form.categoryId}
                   isInvalid={!!errors.categoryId}
-                  onChange={(e) =>
-                    setForm({ ...form, categoryId: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setForm({ ...form, categoryId: e.target.value });
+                    if (errors.categoryId) setErrors({ ...errors, categoryId: "" });
+                  }}
                 >
                   <option value="">Select category</option>
-                  {categories.map((c) => (
+                  {expenseCategories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
@@ -113,7 +125,10 @@ function ExpenseForm({ show, onHide, onSave, initial, categories }) {
                   max={todayISO()}
                   value={form.date}
                   isInvalid={!!errors.date}
-                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, date: e.target.value });
+                    if (errors.date) setErrors({ ...errors, date: "" });
+                  }}
                 />
                 <Form.Control.Feedback type="invalid">
                   {errors.date}
@@ -138,7 +153,7 @@ function ExpenseForm({ show, onHide, onSave, initial, categories }) {
 
           <Form.Group controlId="exp-note">
             <div className="d-flex justify-content-between">
-              <Form.Label>Note (optional)</Form.Label>
+              <Form.Label>Description / Note (optional)</Form.Label>
               <small className="text-secondary">{form.note.length}/200</small>
             </div>
             <Form.Control
@@ -148,7 +163,10 @@ function ExpenseForm({ show, onHide, onSave, initial, categories }) {
               placeholder="e.g. Lunch, Metro pass, Electricity bill"
               value={form.note}
               isInvalid={!!errors.note}
-              onChange={(e) => setForm({ ...form, note: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, note: e.target.value });
+                if (errors.note) setErrors({ ...errors, note: "" });
+              }}
             />
             <Form.Control.Feedback type="invalid">
               {errors.note}

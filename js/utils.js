@@ -14,7 +14,9 @@ const todayISO = () => {
 };
 
 const thisMonth = () => todayISO().slice(0, 7);
+const thisYear = () => todayISO().slice(0, 4);
 const monthOf = (isoDate) => (isoDate ? String(isoDate).slice(0, 7) : "");
+const yearOf = (isoDate) => (isoDate ? String(isoDate).slice(0, 4) : "");
 
 const sum = (rows) => rows.reduce((t, r) => t + (Number(r.amount) || 0), 0);
 
@@ -49,8 +51,8 @@ function validateExpense(f) {
 
 function validateIncome(f) {
   const e = {};
-  if (!f.source || f.source.trim().length < 2) {
-    e.source = "Enter an income source (min 2 characters)";
+  if (!f.categoryId && (!f.source || f.source.trim().length < 2)) {
+    e.categoryId = "Select an income category";
   }
   const amtErr = validateAmount(f.amount);
   if (amtErr) e.amount = amtErr;
@@ -61,21 +63,25 @@ function validateIncome(f) {
     e.date = "Date cannot be in the future";
   }
 
-  if ((f.note || "").length > 200) e.note = "Note is too long (max 200 characters)";
+  if ((f.note || "").length > 200) e.note = "Description is too long (max 200 characters)";
   return e;
 }
 
 function validateCategory(f, existing = [], editingId = null) {
   const e = {};
   const clean = (f.name || "").trim();
+  const targetType = f.type === "income" ? "income" : "expense";
   if (clean.length < 2) {
     e.name = "Enter a category name (min 2 characters)";
   } else if (
     existing.some(
-      (c) => c.id !== editingId && c.name.trim().toLowerCase() === clean.toLowerCase()
+      (c) =>
+        c.id !== editingId &&
+        categoryType(c) === targetType &&
+        c.name.trim().toLowerCase() === clean.toLowerCase()
     )
   ) {
-    e.name = "Category already exists";
+    e.name = "Category already exists for this type";
   }
   if (!/^#[0-9a-fA-F]{6}$/.test(f.color || "")) {
     e.color = "Pick a valid color";
@@ -133,23 +139,31 @@ function validateLogin(f) {
 }
 
 // Filters, sorting, pagination, debounce
-function applyFilters(rows, f) {
+function applyFilters(rows, f, categoriesById = {}) {
   const q = (f.q || "").trim().toLowerCase();
   return rows
+    .filter((r) => !f.type || (r.type || "expense") === f.type)
     .filter((r) => !f.from || r.date >= f.from)
     .filter((r) => !f.to || r.date <= f.to)
     .filter((r) => !f.categoryId || r.categoryId === f.categoryId)
-    .filter(
-      (r) =>
-        !q ||
+    .filter((r) => {
+      if (!q) return true;
+      const catName = (categoriesById[r.categoryId]?.name || "").toLowerCase();
+      return (
         (r.note || "").toLowerCase().includes(q) ||
-        (r.method || "").toLowerCase().includes(q)
-    )
+        (r.source || "").toLowerCase().includes(q) ||
+        (r.method || "").toLowerCase().includes(q) ||
+        catName.includes(q) ||
+        String(r.amount || "").includes(q)
+      );
+    })
     .sort((a, b) => {
       if (f.sort === "amount") return Number(b.amount) - Number(a.amount);
       if (f.sort === "amount_asc") return Number(a.amount) - Number(b.amount);
-      if (f.sort === "date_asc") return a.date.localeCompare(b.date);
-      return b.date.localeCompare(a.date);
+      if (f.sort === "date_asc") {
+        return String(a.date || "").localeCompare(String(b.date || ""));
+      }
+      return String(b.date || "").localeCompare(String(a.date || ""));
     });
 }
 
@@ -158,9 +172,13 @@ const pageRows = (rows, page) =>
   rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 const pageCount = (rows) => Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
 
-function useDebounce(value, ms = 400) {
+function useDebounce(value, ms = 250) {
   const [v, setV] = useState(value);
   useEffect(() => {
+    if (!value) {
+      setV("");
+      return undefined;
+    }
     const t = setTimeout(() => setV(value), ms);
     return () => clearTimeout(t);
   }, [value, ms]);
@@ -194,25 +212,11 @@ function exportCSV(rows, filename = "expenses.csv") {
   const head = Object.keys(rows[0]);
   const esc = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
   const csv = [
-    head.join(","),
+    head.map(esc).join(","),
     ...rows.map((r) => head.map((h) => esc(r[h])).join(",")),
   ];
   download(filename, "\uFEFF" + csv.join("\n"), "text/csv;charset=utf-8");
   return true;
-}
-
-function backupJSON() {
-  const data = getBackupSnapshot();
-  download(
-    `expense-backup-${todayISO()}.json`,
-    JSON.stringify(data, null, 2),
-    "application/json"
-  );
-}
-
-function restoreJSON(text) {
-  restoreBackupSnapshot(text);
-  location.reload();
 }
 
 const PAYMENT_METHODS = ["UPI", "Card", "Cash", "Net Banking", "Other"];
