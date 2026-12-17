@@ -1,118 +1,137 @@
+
 # Expense Tracker Website
 
-A client-side personal finance and expense tracking web application built with **React 18**, **React Bootstrap**, and **Bootstrap 5.3**, using browser `localStorage` for persistence—no build step or backend server required.
+A personal finance management application built using **React 18, JavaScript, React Bootstrap, and Bootstrap 5.3**. It helps users manage income, expenses, budgets, and financial reports. All data is stored in browser `localStorage` without requiring a backend or database.
 
 ## Features
 
-- **Public Home & Authentication (`#/`, `#/login`, `#/register`)**
-  - Clean landing page (`#/`) for signed-out visitors.
-  - User registration with validation (name, email, strong password rule) and automatic seeding of default Expense & Income categories.
-  - Login and session persistence via `localStorage`, plus a show/hide password toggle.
-- **Dashboard (`#/` when signed in)**
-  - Summary cards for **Total Balance**, **Total Income**, **Total Expenses**, and **Monthly Savings** (with monthly savings rate).
-  - Current **Monthly Summary** and **Yearly Summary** breakdowns.
-  - **Overspending Warnings** for current-month budgets at or above 80%.
-  - **Recent Transaction History** (latest 5 entries) and a **Quick Add Transaction** modal.
-- **Transactions (`#/transactions`)**
-  - Unified view of all income and expense entries with type filter (`All`, `Income`, `Expense`), category filter, date range (`From` / `To`), search, sorting (`Newest`, `Oldest`, `Highest ₹`, `Lowest ₹`), pagination (10 per page), edit/delete confirmations, and **CSV export**.
-- **Expenses (`#/expenses`) & Income (`#/income`)**
-  - Dedicated management pages with search, category/date filters, sorting, pagination, add/edit/delete workflows, and **CSV export**.
-  - Expense entries support payment methods (`UPI`, `Card`, `Cash`, `Net Banking`, `Other`).
-- **Categories (`#/categories`)**
-  - Manage both **Expense** and **Income** categories with custom color badges, type filter buttons (`All`, `Expense`, `Income`), search, and transaction counts.
-  - Prevents changing a category's type while it is used by existing transactions or budgets.
-- **Budgets (`#/budgets`)**
-  - Set monthly spending limits per expense category with a month selector and an overall monthly budget progress bar.
-  - Visual status thresholds: **On Track** (`< 80%`), **Near Limit** (`>= 80%` warning), and **Limit Reached** (`>= 100%` danger), showing remaining or exceeded amounts.
-- **Reports & Summaries (`#/reports`)**
-  - **Expenses by Category**: Interactive SVG **PieChart** with optional month filter and category breakdown legend.
-  - **Income vs. Expense**: **BarChart** and summary table switchable between **Monthly** and **Yearly** views.
-  - **CSV Export** for all-time or month-scoped expenses.
-- **My Profile (`#/profile`)**
-  - View account email address and update your display name.
+- **Authentication:** User registration, login, logout, and password validation.
+- **Dashboard:** Displays total balance, income, expenses, savings, and recent transactions.
+- **Transactions:** View, search, filter, sort, edit, and delete transactions.
+- **Expenses:** Manage daily expenses and payment methods.
+- **Income:** Add, update, and delete income records.
+- **Categories:** Create and manage income and expense categories.
+- **Budgets:** Set monthly spending limits and track expenses.
+- **Reports:** View monthly/yearly summaries and financial charts.
+- **Profile:** View account details and update display name.
 
-## Tech Stack
+## Technologies Used
 
-- **UI Framework:** React 18.3.1 & ReactDOM 18.3.1 (CDN UMD)
-- **Components & Styling:** React Bootstrap 2.10.4, Bootstrap 5.3.3, Bootstrap Icons 1.11.3, custom CSS (`css/styles.css`)
-- **JSX Transpilation:** `@babel/standalone` 7.25.6 (loaded directly in `index.html`)
-- **Routing:** Hash-based routing (`#/`)
-- **Charts:** Custom SVG `PieChart` and CSS `BarChart`
-- **Formatting & Storage:** `Intl.NumberFormat("en-IN")` (`INR` / `₹`) and browser `localStorage`
+| Technology | Purpose |
+|---|---|
+| HTML5 | Application structure |
+| CSS3 | Application styling |
+| JavaScript | Application functionality |
+| React 18 | User interface development |
+| React Bootstrap | UI components |
+| Bootstrap 5.3 | Responsive design |
+| Babel Standalone | JSX conversion |
+| SVG | Charts |
+| localStorage | Data storage |
 
 ## Project Structure
 
 ```text
-├── index.html                    # Entry HTML loading CDN dependencies & Babel scripts
-├── package.json                  # Local dev/start scripts
+Expense-Tracker/
+│
+├── index.html
+├── package.json
 ├── README.md
+│
 ├── css/
-│   └── styles.css                # Custom layout, cards, filters, and bar chart styles
+│   └── styles.css
+│
 ├── img/
-│   └── logo.png                  # App favicon
+│   └── logo.png
+│
 └── js/
-    ├── app.jsx                   # Hash router, auth guard, and root App component
-    ├── globals.jsx               # Shared React and ReactBootstrap globals
-    ├── storage.js                # localStorage wrapper, useStore hook, and auth helpers
-    ├── utils.js                  # Currency/date helpers, validators, filters, CSV export
+    ├── app.jsx
+    ├── globals.jsx
+    ├── storage.js
+    ├── utils.js
+    │
     ├── components/
-    │   ├── BarChart.jsx          # Income vs. Expense bar chart
-    │   ├── ConfirmModal.jsx      # Reusable delete confirmation modal
-    │   ├── ErrorBoundary.jsx     # Top-level React error boundary
-    │   ├── ExpenseForm.jsx       # Add/Edit expense modal form
-    │   ├── ExpenseTable.jsx      # Paginated expense table
-    │   ├── Filters.jsx           # Search, type, category, date range, and sort bar
-    │   ├── Navbar.jsx            # Responsive navbar with offcanvas mobile menu
-    │   ├── PasswordInput.jsx     # Password field with visibility toggle
-    │   ├── PieChart.jsx          # SVG category breakdown pie chart & legend
-    │   ├── SummaryCard.jsx       # Dashboard KPI summary card
-    │   └── TransactionForm.jsx   # Unified Add/Edit Income or Expense modal
+    │   ├── BarChart.jsx
+    │   ├── ConfirmModal.jsx
+    │   ├── ErrorBoundary.jsx
+    │   ├── ExpenseForm.jsx
+    │   ├── ExpenseTable.jsx
+    │   ├── Filters.jsx
+    │   ├── Navbar.jsx
+    │   ├── PasswordInput.jsx
+    │   ├── PieChart.jsx
+    │   ├── SummaryCard.jsx
+    │   └── TransactionForm.jsx
+    │
     └── pages/
-        ├── Budgets.jsx           # Monthly category budgets & progress tracking
-        ├── Categories.jsx        # Expense & income category management
-        ├── Dashboard.jsx         # Financial overview & recent transactions
-        ├── Expenses.jsx          # Expenses list, filters & CSV export
-        ├── Home.jsx              # Public landing page
-        ├── Income.jsx            # Income list, filters & CSV export
-        ├── Login.jsx             # User login page
-        ├── NotFound.jsx          # 404 fallback page
-        ├── Profile.jsx           # Account details & display name update
-        ├── Register.jsx          # New user registration page
-        ├── Reports.jsx           # Charts & monthly/yearly reports
-        └── Transactions.jsx      # Combined income & expense ledger
+        ├── Budgets.jsx
+        ├── Categories.jsx
+        ├── Dashboard.jsx
+        ├── Expenses.jsx
+        ├── Home.jsx
+        ├── Income.jsx
+        ├── Login.jsx
+        ├── NotFound.jsx
+        ├── Profile.jsx
+        ├── Register.jsx
+        ├── Reports.jsx
+        └── Transactions.jsx
 ```
 
-## Routes
+## Data Storage
 
-| Route | Access | Page |
-| --- | --- | --- |
-| `#/` | Public / Auth | Home (signed out) or Dashboard (signed in) |
-| `#/login` | Public | Login |
-| `#/register` | Public | Register |
-| `#/transactions` | Auth | All Transactions |
-| `#/expenses` | Auth | Expenses |
-| `#/income` | Auth | Income |
-| `#/categories` | Auth | Categories |
-| `#/budgets` | Auth | Budgets |
-| `#/reports` | Auth | Reports & Summaries |
-| `#/profile` | Auth | My Profile |
+The application uses browser `localStorage` to save user information and financial records.
 
-## Run Locally
+| localStorage Key | Description |
+|---|---|
+| `et_users` | Registered user details |
+| `et_session` | Current login session |
+| `et_categories` | Income and expense categories |
+| `et_expenses` | Expense records |
+| `et_income` | Income records |
+| `et_budgets` | Monthly budget details |
 
-Because `@babel/standalone` loads `.jsx` files over HTTP (`file://` is blocked by browser CORS policies), serve the project using a local HTTP server:
+**Note:** Data is stored locally in the browser. Clearing browser site data will remove the saved records.
+
+## Application Routes
+
+| Route | Page |
+|---|---|
+| `#/` | Home / Dashboard |
+| `#/login` | Login |
+| `#/register` | Registration |
+| `#/transactions` | Transactions |
+| `#/expenses` | Expenses |
+| `#/income` | Income |
+| `#/categories` | Categories |
+| `#/budgets` | Budgets |
+| `#/reports` | Reports |
+| `#/profile` | My Profile |
+
+## How to Run Locally
+
+**Option 1: Using npm**
 
 ```bash
 npm run dev
 ```
 
-Or run Python's built-in HTTP server directly:
+**Option 2: Using Python**
 
 ```bash
 python -m http.server 8000
 ```
 
-Then open [http://localhost:8000](http://localhost:8000) in your browser.
+Open the following URL in your browser:
 
-## Data Storage Note
+```text
+http://localhost:8000
+```
 
-All users, sessions, categories, expenses, income, and budgets are stored locally in your browser's `localStorage` (`et_users`, `et_session`, `et_categories`, `et_expenses`, `et_income`, `et_budgets`). Clearing browser site data will remove stored records.
+A local HTTP server is required because the application loads JSX files using Babel Standalone.
+
+## Project Summary
+
+The Expense Tracker Website is a frontend-based personal finance application that allows users to manage income, expenses, categories, and monthly budgets while viewing financial summaries and reports.
+
+**No backend or database is required.**
